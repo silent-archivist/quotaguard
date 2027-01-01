@@ -1,6 +1,6 @@
 # Shared quota requirements
 
-Phase 1 defines the proposed first release. Phase 3 exposes the permit API and health endpoint with process-local state.
+Phase 1 defines the proposed first release. Phase 4 supports shared Redis state and a single-process memory backend.
 
 ## Scope and assumptions
 

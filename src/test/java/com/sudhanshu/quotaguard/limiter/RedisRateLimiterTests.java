@@ -1,0 +1,102 @@
+package com.sudhanshu.quotaguard.limiter;
+
+import java.net.URI;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.Test;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import redis.clients.jedis.RedisClient;
+
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.*;
+
+@Testcontainers(disabledWithoutDocker = true)
+class RedisRateLimiterTests {
+
+	@Container
+	static final GenericContainer<?> redis = new GenericContainer<>("redis:7.4-alpine").withExposedPorts(6379);
+
+	private URI uri() {
+		return URI.create("redis://" + redis.getHost() + ":" + redis.getMappedPort(6379));
+	}
+
+	@Test
+	void replicasShareOneBudgetUnderContentionAndAfterRestart() throws Exception {
+		var policies = List.of(new QuotaPolicy("shared", 3, 60000), new QuotaPolicy("other", 1, 60000));
+		try (var first = new RedisRateLimiter(policies, uri());
+				var second = new RedisRateLimiter(policies, uri())) {
+			int attempts = 20;
+			var start = new CyclicBarrier(attempts);
+			var pool = Executors.newFixedThreadPool(attempts);
+			try {
+				var results = new ArrayList<Future<PermitDecision>>();
+				for (int i = 0; i < attempts; i++) {
+					var replica = i % 2 == 0 ? first : second;
+					results.add(pool.submit(() -> {
+						start.await(5, TimeUnit.SECONDS);
+						return replica.acquire("shared");
+					}));
+				}
+				var remaining = new ArrayList<Integer>();
+				for (var future : results) {
+					var decision = future.get(10, TimeUnit.SECONDS);
+					if (decision.allowed()) {
+						remaining.add(decision.remaining());
+					} else {
+						assertTrue(decision.retryAfterMs() > 0 && decision.retryAfterMs() <= 60000);
+					}
+				}
+				assertEquals(List.of(0, 1, 2), remaining.stream().sorted().toList());
+			} finally {
+				pool.shutdownNow();
+			}
+			assertTrue(first.acquire("other").allowed());
+			assertFalse(second.acquire("other").allowed());
+		}
+		try (var restarted = new RedisRateLimiter(policies, uri())) {
+			assertFalse(restarted.acquire("shared").allowed());
+		}
+	}
+
+	@Test
+	void prunesExpiredGrantsWithoutResettingTheWholeWindow() throws Exception {
+		try (var limiter = new RedisRateLimiter(List.of(new QuotaPolicy("rolling", 2, 60000)), uri());
+				var observer = RedisClient.create(uri())) {
+			String key = "quotaguard:grants:rolling";
+			assertTrue(limiter.acquire("rolling").allowed());
+			observer.zadd(key, 0, "expired");
+			assertEquals(new PermitDecision(true, 0, 0), limiter.acquire("rolling"));
+			assertFalse(limiter.acquire("rolling").allowed());
+			assertNull(observer.zscore(key, "expired"));
+		}
+	}
+
+	@Test
+	void expiresIdleHistoryAndRestoresCapacity() throws Exception {
+		try (var limiter = new RedisRateLimiter(List.of(new QuotaPolicy("idle", 1, 500)), uri());
+				var observer = RedisClient.create(uri())) {
+			assertTrue(limiter.acquire("idle").allowed());
+			String key = "quotaguard:grants:idle";
+			assertTrue(observer.pttl(key) > 0);
+			await().atMost(Duration.ofSeconds(5)).until(() -> !observer.exists(key));
+			assertTrue(limiter.acquire("idle").allowed());
+		}
+	}
+
+	@Test
+	void failsClosedOnStorageError() throws Exception {
+		try (var limiter = new RedisRateLimiter(List.of(new QuotaPolicy("broken", 1, 1000)), uri());
+				var observer = RedisClient.create(uri())) {
+			observer.set("quotaguard:grants:broken", "wrong type");
+			assertThrows(CoordinationException.class, () -> limiter.acquire("broken"));
+		}
+	}
+}

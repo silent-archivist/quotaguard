@@ -1,4 +1,4 @@
-# Proposed system design
+# System design
 
 The [requirements](../requirements.md) define a single rolling quota per key. QuotaGuard decides whether a caller can proceed. The caller owns the provider connection, credentials, deadline and retry budget.
 
@@ -32,7 +32,7 @@ flowchart LR
 
 **Phase 3** exposes the HTTP contract over that engine. The API does not make separate local engines safe to run together.
 
-**Phase 4** will move the atomic operation and clock to shared storage. Redis is a candidate. A server-side script could prune, count and conditionally insert unique grant IDs ordered by timestamp. Expire idle history only after the newest grant has aged out. All replicas must consult the same authoritative writer. Never read a stale replica to authorize traffic.
+**Phase 4** adds an opt-in Redis backend. A single Lua script uses server time to prune, count and conditionally record a grant. See [Redis coordination](../adr/0003-redis-coordination.md) for key structure, expiration and trade-offs.
 
 The guarantee assumes a trustworthy clock, exclusive writer and intact history. Before distributed rollout, verify time behavior, failover fencing, eviction settings and recovery using the [failure scenarios](failure-scenarios.md). Reuse the same acceptance cases for both engines.
 

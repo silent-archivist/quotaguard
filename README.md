@@ -2,7 +2,7 @@
 
 QuotaGuard is a backend engineering project for distributed outbound API rate limiting.
 
-**Phase 3 — Permit API.** The HTTP API enforces rolling quotas within one application instance. Each instance has independent state. Distributed coordination is planned.
+**Phase 4 — Distributed rate limiting.** Replicas can share one rolling quota through Redis. The default in-memory mode remains available for single-process development.
 
 ## The problem
 
@@ -16,7 +16,7 @@ When several service instances use one API key, the provider counts their reques
 
 ## Local setup
 
-Use a JDK targeting Java 17 (JDK 17 is the CI baseline). The Maven Wrapper supplies Maven 3.10.2. The first build needs network access to download Maven and dependencies. No external services or API keys are required.
+Use a JDK targeting Java 17 (JDK 17 is the CI baseline). The Maven Wrapper supplies Maven 3.10.2. The first build needs network access to download Maven and dependencies. Default startup needs no external services or API keys. Redis integration tests use Testcontainers and are skipped when Docker is unavailable.
 
 The application uses Spring Boot 4.2.1 with Spring Web MVC, Validation and Actuator.
 
@@ -43,6 +43,25 @@ curl -i http://localhost:8080/actuator/health
 ```
 
 Expect HTTP 200 and a JSON response with `"status":"UP"`. Press Ctrl+C in the server terminal to stop the application.
+
+## Share a quota across two instances
+
+Use Docker Compose for local Redis. Start the first application with the packaged JAR.
+
+```sh
+docker compose up -d --wait
+java -jar target/quotaguard-0.0.1-SNAPSHOT.jar --quotaguard.backend=redis --server.port=8080
+```
+
+In another terminal, start the second instance.
+
+```sh
+java -jar target/quotaguard-0.0.1-SNAPSHOT.jar --quotaguard.backend=redis --server.port=8081
+```
+
+Both use `quotaguard.redis-uri=redis://localhost:6379` by default. Alternate ports in the request below. Four attempts within one second against an unused example quota share three grants. A coordination failure returns HTTP 503. Actuator health checks application startup and does not probe this Redis client.
+
+Stop both applications with Ctrl+C and run `docker compose down`. Compose retains the Redis volume. Use identical policies and a dedicated database across participating replicas. See [Redis coordination](docs/adr/0003-redis-coordination.md) for recovery limits.
 
 ## Acquire a permit
 
@@ -74,9 +93,9 @@ quotaguard.policies[0].limit=3
 quotaguard.policies[0].window-ms=1000
 ```
 
-Configure additional policies with consecutive indices starting at 1. Use unique, case-sensitive identifiers and positive integer limits and windows. Supply the full list when overriding configuration. Changes require a restart, which clears all grant history.
+Configure additional policies with consecutive indices starting at 1. Use unique, case-sensitive identifiers and positive integer limits and windows. Supply the full list when overriding configuration. Restarting an application clears only its in-memory history. Before changing shared policies, stop all acquisitions and wait out the previous window.
 
-Inject the singleton `InMemoryRateLimiter` and call `acquire("example")` once per attempt. A grant consumes one permit immediately. The first three calls at the same instant report 2, 1 and 0 remaining. A fourth returns `allowed=false` and `retryAfterMs=1000`. The delay is an estimate, with no reservation. Blank or null keys raise `IllegalArgumentException` and unknown keys raise `NoSuchElementException`.
+Inject the singleton `RateLimiter` and call `acquire("example")` once per attempt. A grant consumes one permit immediately. The first three calls at the same instant report 2, 1 and 0 remaining. A fourth returns `allowed=false` and `retryAfterMs=1000`. The delay is an estimate, with no reservation. Blank or null keys raise `IllegalArgumentException` and unknown keys raise `NoSuchElementException`.
 
 ## Repository guide
 

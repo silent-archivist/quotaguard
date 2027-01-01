@@ -13,3 +13,4 @@ When replacing an accepted decision, link the old and new records in both direct
 
 - [0001 — Coordinate permits through a standalone service](0001-service-architecture.md)
 - [0002 — Count grants in an exact rolling window](0002-rate-limiting-algorithm.md)
+- [0003 — Redis coordination](0003-redis-coordination.md)

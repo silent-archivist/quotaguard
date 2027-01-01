@@ -2,8 +2,9 @@ package com.sudhanshu.quotaguard.api;
 
 import java.util.NoSuchElementException;
 
-import com.sudhanshu.quotaguard.limiter.InMemoryRateLimiter;
+import com.sudhanshu.quotaguard.limiter.CoordinationException;
 import com.sudhanshu.quotaguard.limiter.PermitDecision;
+import com.sudhanshu.quotaguard.limiter.RateLimiter;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -17,9 +18,9 @@ import tools.jackson.databind.JsonNode;
 @RestController
 class PermitController {
 
-	private final InMemoryRateLimiter limiter;
+	private final RateLimiter limiter;
 
-	PermitController(InMemoryRateLimiter limiter) {
+	PermitController(RateLimiter limiter) {
 		this.limiter = limiter;
 	}
 
@@ -44,6 +45,12 @@ class PermitController {
 	@ResponseStatus(HttpStatus.NOT_FOUND)
 	ApiError unknownQuota() {
 		return new ApiError("UNKNOWN_QUOTA");
+	}
+
+	@ExceptionHandler(CoordinationException.class)
+	@ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+	ApiError unavailable() {
+		return new ApiError("COORDINATION_UNAVAILABLE");
 	}
 
 	record ApiError(String code) {

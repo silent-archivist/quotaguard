@@ -1,6 +1,6 @@
 # Permit API
 
-Phase 3 serves the following JSON endpoint with an in-memory limiter. The bundled configuration uses the key `example`.
+Both backends serve this JSON endpoint. The bundled configuration uses the key `example`.
 
 ```http
 POST /api/v1/permits/acquire HTTP/1.1
@@ -17,8 +17,7 @@ Accept one nonblank, case-sensitive configured key. Reject extra fields, includi
 | 200 | `{"allowed":false,"remaining":0,"retryAfterMs":450}` | Skip the attempt and optionally retry acquisition later |
 | 400 | `{"code":"INVALID_REQUEST"}` | Correct the request |
 | 404 | `{"code":"UNKNOWN_QUOTA"}` | Check policy mapping |
-
-The distributed phase reserves HTTP 503 with `{"code":"COORDINATION_UNAVAILABLE"}` for storage outages. The local engine has no external coordinator. Treat all unexpected responses as failures.
+| 503 | `{"code":"COORDINATION_UNAVAILABLE"}` | Fail closed on Redis errors |
 
 Both 200 responses represent completed decisions. Check the body before proceeding. A grant with zero remaining permits authorizes the current attempt. Remaining capacity is a snapshot and the delay is an estimate. Other callers can win the next permit.
 
@@ -37,7 +36,7 @@ sequenceDiagram
         P-->>C: Provider response
     else Exhausted
         Q-->>C: Denied with retry delay
-    else Coordination failure (planned)
+    else Coordination failure
         Q-->>C: Unavailable
     end
 ```

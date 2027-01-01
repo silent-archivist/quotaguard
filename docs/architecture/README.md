@@ -1,7 +1,7 @@
 # Architecture
 
 QuotaGuard currently runs as one Spring Boot application with a permit API and an Actuator health endpoint.
-The in-memory engine enforces configured quotas per process. It requires no external services. Each replica has independent state.
+The default memory backend has independent state per process. Redis mode [coordinates grants across replicas](../adr/0003-redis-coordination.md).
 
 ## Phase 1 design
 

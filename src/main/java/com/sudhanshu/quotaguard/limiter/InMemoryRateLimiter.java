@@ -1,41 +1,23 @@
 package com.sudhanshu.quotaguard.limiter;
 
 import java.util.ArrayDeque;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.function.LongSupplier;
 
-public final class InMemoryRateLimiter {
+public final class InMemoryRateLimiter implements RateLimiter {
 
-	private final Map<String, Window> windows;
+	private final QuotaRegistry<Window> windows;
 	private final LongSupplier clockMs;
 
 	public InMemoryRateLimiter(List<QuotaPolicy> policies, LongSupplier clockMs) {
 		this.clockMs = Objects.requireNonNull(clockMs);
-		if (policies == null || policies.isEmpty()) {
-			throw new IllegalArgumentException("Configure at least one quota policy");
-		}
-		Map<String, Window> configured = new HashMap<>();
-		for (QuotaPolicy policy : policies) {
-			if (configured.putIfAbsent(policy.key(), new Window(policy)) != null) {
-				throw new IllegalArgumentException("Duplicate quota key: " + policy.key());
-			}
-		}
-		windows = Map.copyOf(configured);
+		windows = new QuotaRegistry<>(policies, Window::new);
 	}
 
+	@Override
 	public PermitDecision acquire(String key) {
-		if (key == null || key.isBlank()) {
-			throw new IllegalArgumentException("Quota key must not be blank");
-		}
-		Window window = windows.get(key);
-		if (window == null) {
-			throw new NoSuchElementException("Unknown quota key");
-		}
-		return window.acquire(clockMs);
+		return windows.get(key).acquire(clockMs);
 	}
 
 	private static final class Window {
