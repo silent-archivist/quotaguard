@@ -15,3 +15,4 @@ When replacing an accepted decision, link the old and new records in both direct
 - [0002 — Count grants in an exact rolling window](0002-rate-limiting-algorithm.md)
 - [0003 — Redis coordination](0003-redis-coordination.md)
 - [0004 — Redis history recovery](0004-redis-recovery.md)
+- [0005 — Production access](0005-production-access.md)

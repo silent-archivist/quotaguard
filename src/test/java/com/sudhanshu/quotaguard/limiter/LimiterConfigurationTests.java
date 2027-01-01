@@ -26,6 +26,21 @@ class LimiterConfigurationTests {
 	}
 
 	@Test
+	void productionRefusesProcessLocalQuotas() {
+		context.withPropertyValues("spring.profiles.active=prod", "quotaguard.backend=memory")
+				.run(app -> assertThat(app.getStartupFailure())
+						.hasRootCauseMessage("Production requires Redis with an explicit host"));
+	}
+
+	@Test
+	void productionRefusesKeysThatCannotBeOneScope() {
+		context.withPropertyValues("spring.profiles.active=prod", "quotaguard.backend=redis",
+				"quotaguard.policies[0].key=two scopes")
+				.run(app -> assertThat(app.getStartupFailure())
+						.hasRootCauseMessage("Production quota keys must be scope-safe identifiers"));
+	}
+
+	@Test
 	void duplicateKeysPreventStartup() {
 		context.withPropertyValues("quotaguard.policies[1].key=A", "quotaguard.policies[1].limit=1",
 				"quotaguard.policies[1].window-ms=500")

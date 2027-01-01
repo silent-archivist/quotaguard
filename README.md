@@ -1,8 +1,20 @@
 # QuotaGuard
 
-QuotaGuard is a backend engineering project for distributed outbound API rate limiting.
+QuotaGuard coordinates outbound requests from services sharing a third-party API quota. Before each outbound attempt, a caller requests one permit. A Redis script serializes decisions across replicas and enforces an exact rolling limit on grant times.
 
-**Phase 7 — Performance and load testing.** Replicas can share one rolling quota through Redis. The default in-memory mode remains available for single-process development.
+[API contract](docs/openapi.yaml) · [Architecture](docs/architecture/system-design.md) · [Deploy](docs/operations.md) · [Monitor](monitoring/README.md) · [Benchmarks](benchmarks/results.md)
+
+```mermaid
+flowchart LR
+    A[Caller A] -->|Acquire| Q1[QuotaGuard 1]
+    B[Caller B] -->|Acquire| Q2[QuotaGuard 2]
+    Q1 --> R[(Redis writer)]
+    Q2 --> R
+    A -->|After grant| P[Provider]
+    B -->|After grant| P
+```
+
+The default local profile runs in memory on loopback. The production image requires Redis and scoped JWT access tokens. The [deployment guide](docs/operations.md) covers image verification, configuration, rollout and incident response.
 
 ## The problem
 
@@ -104,7 +116,7 @@ The first request against a ready, unused quota returns HTTP 200 with this body.
 
 **Check `allowed` before calling the provider.** A denial also returns HTTP 200. Only an explicit grant authorizes an attempt. Each request can consume capacity, so disable automatic retries. See the [API contract](docs/architecture/request-flow.md) for error codes and retry guidance.
 
-Use this unauthenticated endpoint only in a trusted environment.
+This example uses local anonymous access. In production, send a bearer token with the exact scope `quota:example` for this key.
 
 ### Caller retries
 
@@ -132,8 +144,8 @@ The [benchmark runner](benchmarks/README.md) exercises one and two replicas, a c
 
 - [Application](src/main/) contains the Spring Boot entry point and configuration.
 - [Tests](src/test/) cover HTTP requests, startup, configuration, expiry boundaries, independent keys and concurrent acquisition.
-- [Requirements](docs/requirements.md) define the proposed quota policy and acceptance examples.
-- [Architecture](docs/architecture/) covers the proposed service, API and failure handling.
+- [Requirements](docs/requirements.md) define the quota policy and acceptance examples.
+- [Architecture](docs/architecture/) covers the service, API and failure handling.
 - [Decision records](docs/adr/) document significant design choices.
 - [CI](.github/workflows/ci.yml) runs Maven verification on pushes and pull requests to `main`.
 

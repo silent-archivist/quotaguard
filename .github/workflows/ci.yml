@@ -21,3 +21,9 @@ jobs:
           cache: maven
       - name: Build and test
         run: ./mvnw --batch-mode --no-transfer-progress clean verify
+      - name: Test benchmark calculations
+        run: python3 -B -m unittest discover -s benchmarks
+      - name: Build production image
+        run: docker build -t quotaguard:phase8-check .
+      - name: Check production permissions and Redis coordination
+        run: bash scripts/smoke-prod.sh

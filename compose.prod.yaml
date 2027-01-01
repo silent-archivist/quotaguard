@@ -1,0 +1,31 @@
+services:
+  quotaguard:
+    build: .
+    image: quotaguard:local
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      QG_PUBLIC_KEY: file:/run/secrets/verification.pem
+      QG_ISSUER: ${QG_ISSUER:?Set QG_ISSUER}
+      QG_AUDIENCE: ${QG_AUDIENCE:?Set QG_AUDIENCE}
+      QG_QUOTA_KEY: ${QG_QUOTA_KEY:?Set QG_QUOTA_KEY}
+      QG_LIMIT: ${QG_LIMIT:?Set QG_LIMIT}
+      QG_WINDOW_MS: ${QG_WINDOW_MS:?Set QG_WINDOW_MS}
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+    secrets:
+      - source: public_key
+        target: verification.pem
+      - source: redis_uri
+        target: QG_REDIS_URI
+secrets:
+  public_key:
+    file: ${QG_KEY_FILE:?Set QG_KEY_FILE}
+  redis_uri:
+    file: ${QG_REDIS_FILE:?Set QG_REDIS_FILE}

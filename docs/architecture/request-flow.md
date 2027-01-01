@@ -1,6 +1,6 @@
 # Permit API
 
-Both backends serve this JSON endpoint. The bundled configuration uses the key `example`.
+The production profile requires a bearer token with scope `quota:<quotaKey>`. See the [OpenAPI contract](../openapi.yaml). Both backends serve this JSON endpoint. The bundled configuration uses the key `example`.
 
 ```http
 POST /api/v1/permits/acquire HTTP/1.1
@@ -16,6 +16,8 @@ Accept one nonblank, case-sensitive configured key. Reject extra fields, includi
 | 200 | `{"allowed":true,"remaining":2,"retryAfterMs":0}` | Make one immediate provider attempt |
 | 200 | `{"allowed":false,"remaining":0,"retryAfterMs":450}` | Skip the attempt and optionally retry acquisition later |
 | 400 | `{"code":"INVALID_REQUEST"}` | Correct the request |
+| 401 | Missing or invalid bearer token | Obtain a valid access token |
+| 403 | Missing scope | Check quota permissions |
 | 404 | `{"code":"UNKNOWN_QUOTA"}` | Check policy mapping |
 | 503 | `{"code":"COORDINATION_UNAVAILABLE"}` | Fail closed on Redis errors or a shared recovery wait |
 

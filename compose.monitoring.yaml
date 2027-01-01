@@ -5,6 +5,7 @@ services:
     volumes:
       - ./target/quotaguard-0.0.1-SNAPSHOT.jar:/app.jar:ro
     environment:
+      SERVER_ADDRESS: 0.0.0.0
       QUOTAGUARD_BACKEND: redis
       QUOTAGUARD_REDIS_URI: redis://redis:6379
     depends_on:

@@ -10,6 +10,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(LimiterConfiguration.Settings.class)
@@ -26,7 +27,16 @@ class LimiterConfiguration {
 	}
 
 	@Bean
-	RateLimiter rateLimiter(Settings settings) throws IOException {
+	RateLimiter rateLimiter(Settings settings, Environment environment) throws IOException {
+		if (environment.matchesProfiles("prod")) {
+			if (settings.backend() != Backend.REDIS || settings.redisUri().getHost() == null) {
+				throw new IllegalArgumentException("Production requires Redis with an explicit host");
+			}
+			if (settings.policies() == null || settings.policies().stream()
+					.anyMatch(policy -> !policy.key().matches("[A-Za-z0-9._-]+"))) {
+				throw new IllegalArgumentException("Production quota keys must be scope-safe identifiers");
+			}
+		}
 		if (settings.backend() == Backend.REDIS) {
 			var breaker = new RedisCircuitBreaker(settings.redisFailureThreshold(), settings.redisCooldownMs(),
 					() -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime()));

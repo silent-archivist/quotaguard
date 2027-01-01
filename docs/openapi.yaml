@@ -1,0 +1,89 @@
+openapi: 3.0.3
+info:
+  title: QuotaGuard permit API
+  version: 1.0.0
+  description: Each successful grant authorizes one outbound attempt and consumes quota immediately.
+paths:
+  /api/v1/permits/acquire:
+    post:
+      operationId: acquirePermit
+      summary: Request one permit from a rolling quota
+      description: |
+        The prod profile requires the exact quota:<quotaKey> scope.
+        Local development permits anonymous requests. Never automatically replay a timeout.
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [quotaKey]
+              properties:
+                quotaKey:
+                  type: string
+                  pattern: '\S'
+                  example: orders
+      responses:
+        '200':
+          description: Check allowed before attempting the provider call.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [allowed, remaining, retryAfterMs]
+                properties:
+                  allowed:
+                    type: boolean
+                  remaining:
+                    type: integer
+                    minimum: 0
+                  retryAfterMs:
+                    type: integer
+                    format: int64
+                    minimum: 0
+              examples:
+                granted:
+                  value: {allowed: true, remaining: 2, retryAfterMs: 0}
+                denied:
+                  value: {allowed: false, remaining: 0, retryAfterMs: 450}
+        '400':
+          description: Invalid JSON or request shape
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+              example: {code: INVALID_REQUEST}
+        '401':
+          description: Missing or invalid bearer token
+        '403':
+          description: Token lacks permission for this quota
+        '404':
+          description: Unknown quota key
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+              example: {code: UNKNOWN_QUOTA}
+        '415':
+          description: Request content type must be application/json
+        '503':
+          description: No confirmed decision. Do not call the provider.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+              example: {code: COORDINATION_UNAVAILABLE}
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ApiError:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          enum: [INVALID_REQUEST, UNKNOWN_QUOTA, COORDINATION_UNAVAILABLE]

@@ -17,7 +17,7 @@ flowchart LR
 - The HTTP handler validates the request and maps the result to the [API contract](request-flow.md).
 - The policy lookup resolves a configured key to its limit and window. Clients cannot supply limits. Replicas use the same immutable configuration. Drain traffic and wait a full previous window before replacing a policy or remapping a key.
 - The decision engine owns time and grant history. Perform the entire decision atomically. Separate read and update calls would let two replicas spend the last permit.
-- Only trusted internal clients are in scope. Before broader deployment, authenticate callers and authorize access to each quota key. A key identifies a budget and confers no access rights.
+- Only trusted internal clients are in scope. The [production profile](../adr/0005-production-access.md) authenticates callers and authorizes individual quota keys. A key identifies a budget and confers no access rights.
 
 ## One atomic decision
 

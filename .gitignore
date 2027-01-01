@@ -42,3 +42,8 @@ build/
 # OS metadata
 .DS_Store
 Thumbs.db
+
+# Deployment secrets
+/secrets/
+*.key
+*.pem
