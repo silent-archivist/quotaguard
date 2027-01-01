@@ -19,6 +19,13 @@ class LimiterConfigurationTests {
 	}
 
 	@Test
+	void rejectsUnboundedRedisWaits() {
+		context.withPropertyValues("quotaguard.backend=redis", "quotaguard.redis-timeout-ms=0")
+				.run(app -> assertThat(app.getStartupFailure())
+						.hasRootCauseMessage("Redis timeout must be positive"));
+	}
+
+	@Test
 	void duplicateKeysPreventStartup() {
 		context.withPropertyValues("quotaguard.policies[1].key=A", "quotaguard.policies[1].limit=1",
 				"quotaguard.policies[1].window-ms=500")

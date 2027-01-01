@@ -1,12 +1,13 @@
 # Failure scenarios and recovery
 
-The default is **fail closed**. This protects the shared budget at the cost of stopping participating traffic during coordination outages. These are planned tests for the [system design](system-design.md).
+The default is **fail closed**. This protects the shared budget at the cost of stopping participating traffic during coordination outages. The table covers implemented checks and planned recovery tests for the [system design](system-design.md).
 
 | Fault to inject | Expected behavior and verification |
 |---|---|
 | Race for the last permit across replicas | Exactly one caller succeeds. Count grants across all replicas |
 | Caller crashes after acquisition | Keep the grant until expiry. Verify no early refund |
 | Drop the response after recording a grant | Caller makes no provider request. A fresh acquisition sees reduced capacity |
+| Pause Redis beyond the socket timeout | Fail closed. After Redis resumes, a fresh request still observes earlier grants. Covered by the Redis integration suite |
 | Disconnect a replica from storage | Return 503 when possible. Confirm there is no local allowance and no provider call |
 | Restart an application replica with healthy shared storage | New replica sees existing grants. Exhausted keys stay exhausted |
 | Lose recent history, evict an active key or promote a stale writer | Suspend affected traffic and follow the recovery procedure below |

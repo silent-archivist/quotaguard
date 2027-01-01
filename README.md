@@ -2,7 +2,7 @@
 
 QuotaGuard is a backend engineering project for distributed outbound API rate limiting.
 
-**Phase 4 — Distributed rate limiting.** Replicas can share one rolling quota through Redis. The default in-memory mode remains available for single-process development.
+**Phase 5 — Redis timeout handling.** Replicas can share one rolling quota through Redis. The default in-memory mode remains available for single-process development.
 
 ## The problem
 
@@ -62,6 +62,12 @@ java -jar target/quotaguard-0.0.1-SNAPSHOT.jar --quotaguard.backend=redis --serv
 Both use `quotaguard.redis-uri=redis://localhost:6379` by default. Alternate ports in the request below. Four attempts within one second against an unused example quota share three grants. A coordination failure returns HTTP 503. Actuator health checks application startup and does not probe this Redis client.
 
 Stop both applications with Ctrl+C and run `docker compose down`. Compose retains the Redis volume. Use identical policies and a dedicated database across participating replicas. See [Redis coordination](docs/adr/0003-redis-coordination.md) for recovery limits.
+
+### Redis timeouts
+
+Set `quotaguard.redis-timeout-ms` to a positive integer (default 500). The value applies separately to waiting for a pooled connection, establishing a connection and reading a socket response. Choose a value that leaves room for these steps within the caller's overall deadline.
+
+On timeout the API responds with HTTP 503 and skips local fallback. A lost response may still have consumed a permit. The service never automatically retries the acquisition. Later requests use the same Redis history when connectivity returns. See [failure scenarios](docs/architecture/failure-scenarios.md) for recovery after data loss.
 
 ## Acquire a permit
 

@@ -19,13 +19,14 @@ class LimiterConfiguration {
 
 	@ConfigurationProperties(prefix = "quotaguard", ignoreUnknownFields = false)
 	record Settings(List<QuotaPolicy> policies, @DefaultValue("MEMORY") Backend backend,
-			@DefaultValue("redis://localhost:6379") URI redisUri) {
+			@DefaultValue("redis://localhost:6379") URI redisUri,
+			@DefaultValue("500") int redisTimeoutMs) {
 	}
 
 	@Bean
 	RateLimiter rateLimiter(Settings settings) throws IOException {
 		if (settings.backend() == Backend.REDIS) {
-			return new RedisRateLimiter(settings.policies(), settings.redisUri());
+			return new RedisRateLimiter(settings.policies(), settings.redisUri(), settings.redisTimeoutMs());
 		}
 		long origin = System.nanoTime();
 		return new InMemoryRateLimiter(settings.policies(),

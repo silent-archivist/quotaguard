@@ -31,8 +31,8 @@ class RedisRateLimiterTests {
 	@Test
 	void replicasShareOneBudgetUnderContentionAndAfterRestart() throws Exception {
 		var policies = List.of(new QuotaPolicy("shared", 3, 60000), new QuotaPolicy("other", 1, 60000));
-		try (var first = new RedisRateLimiter(policies, uri());
-				var second = new RedisRateLimiter(policies, uri())) {
+		try (var first = new RedisRateLimiter(policies, uri(), 1000);
+				var second = new RedisRateLimiter(policies, uri(), 1000)) {
 			int attempts = 20;
 			var start = new CyclicBarrier(attempts);
 			var pool = Executors.newFixedThreadPool(attempts);
@@ -61,14 +61,14 @@ class RedisRateLimiterTests {
 			assertTrue(first.acquire("other").allowed());
 			assertFalse(second.acquire("other").allowed());
 		}
-		try (var restarted = new RedisRateLimiter(policies, uri())) {
+		try (var restarted = new RedisRateLimiter(policies, uri(), 1000)) {
 			assertFalse(restarted.acquire("shared").allowed());
 		}
 	}
 
 	@Test
 	void prunesExpiredGrantsWithoutResettingTheWholeWindow() throws Exception {
-		try (var limiter = new RedisRateLimiter(List.of(new QuotaPolicy("rolling", 2, 60000)), uri());
+		try (var limiter = new RedisRateLimiter(List.of(new QuotaPolicy("rolling", 2, 60000)), uri(), 1000);
 				var observer = RedisClient.create(uri())) {
 			String key = "quotaguard:grants:rolling";
 			assertTrue(limiter.acquire("rolling").allowed());
@@ -81,7 +81,7 @@ class RedisRateLimiterTests {
 
 	@Test
 	void expiresIdleHistoryAndRestoresCapacity() throws Exception {
-		try (var limiter = new RedisRateLimiter(List.of(new QuotaPolicy("idle", 1, 500)), uri());
+		try (var limiter = new RedisRateLimiter(List.of(new QuotaPolicy("idle", 1, 500)), uri(), 1000);
 				var observer = RedisClient.create(uri())) {
 			assertTrue(limiter.acquire("idle").allowed());
 			String key = "quotaguard:grants:idle";
@@ -92,8 +92,25 @@ class RedisRateLimiterTests {
 	}
 
 	@Test
+	void timesOutDuringRedisPauseAndRecoversWithoutResettingHistory() throws Exception {
+		var policy = new QuotaPolicy("paused", 1, 60000);
+		try (var limiter = new RedisRateLimiter(List.of(policy), uri(), 150)) {
+			assertTrue(limiter.acquire("paused").allowed());
+			var pause = redis.execInContainer("redis-cli", "CLIENT", "PAUSE", "1500", "ALL");
+			assertEquals("OK", pause.getStdout().trim());
+			assertThrows(CoordinationException.class, () -> limiter.acquire("paused"));
+
+			// Wait for Redis independently. Never replay a timed-out acquisition.
+			try (var observer = RedisClient.create(uri())) {
+				assertEquals("PONG", observer.ping());
+			}
+			assertFalse(limiter.acquire("paused").allowed());
+		}
+	}
+
+	@Test
 	void failsClosedOnStorageError() throws Exception {
-		try (var limiter = new RedisRateLimiter(List.of(new QuotaPolicy("broken", 1, 1000)), uri());
+		try (var limiter = new RedisRateLimiter(List.of(new QuotaPolicy("broken", 1, 1000)), uri(), 1000);
 				var observer = RedisClient.create(uri())) {
 			observer.set("quotaguard:grants:broken", "wrong type");
 			assertThrows(CoordinationException.class, () -> limiter.acquire("broken"));
