@@ -2,7 +2,7 @@
 
 QuotaGuard is a backend engineering project for distributed outbound API rate limiting.
 
-**Phase 5 — Redis resilience and caller retries.** Replicas can share one rolling quota through Redis. The default in-memory mode remains available for single-process development.
+**Phase 6 — Observability.** Replicas can share one rolling quota through Redis. The default in-memory mode remains available for single-process development.
 
 ## The problem
 
@@ -44,6 +44,12 @@ curl -i http://localhost:8080/actuator/health
 
 Expect HTTP 200 and a JSON response with `"status":"UP"`. Press Ctrl+C in the server terminal to stop the application.
 
+## Observability
+
+Scrape `/actuator/prometheus` for permit outcomes, acquisition latency, coordination failures and Redis circuit state. Use `/actuator/health/readiness` to check dependencies and `/actuator/health/liveness` to check the application independently. Console logs are JSON.
+
+The [monitoring guide](monitoring/README.md) includes an optional local Prometheus and Grafana stack, dashboard, sample requests and alert rules.
+
 ## Share a quota across two instances
 
 Use Docker Compose for local Redis. Start the first application with the packaged JAR.
@@ -59,7 +65,7 @@ In another terminal, start the second instance.
 java -jar target/quotaguard-0.0.1-SNAPSHOT.jar --quotaguard.backend=redis --server.port=8081
 ```
 
-Both use `quotaguard.redis-uri=redis://localhost:6379` by default. **On first Redis use, the first request starts a safety wait and returns 503.** Wait one policy window (one second for the example), then alternate ports in the request below. Four attempts within one second against an unused example quota share three grants. A coordination failure returns HTTP 503. Actuator health checks application startup and does not probe this Redis client.
+Both use `quotaguard.redis-uri=redis://localhost:6379` by default. **On first Redis use, the first request starts a safety wait and returns 503.** Wait one policy window (one second for the example), then alternate ports in the request below. Four attempts within one second against an unused example quota share three grants. A coordination failure returns HTTP 503. Actuator readiness checks Redis connectivity independently of quota availability.
 
 Stop both applications with Ctrl+C and run `docker compose down`. Compose retains the Redis volume. Use identical policies and a dedicated database across participating replicas. See [Redis coordination](docs/adr/0003-redis-coordination.md) for recovery limits.
 

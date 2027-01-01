@@ -3,11 +3,15 @@ package com.sudhanshu.quotaguard.limiter;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import redis.clients.jedis.exceptions.JedisConnectionException;
 
 final class RedisCircuitBreaker {
 
-	private enum State { CLOSED, OPEN, HALF_OPEN }
+	private static final Logger log = LoggerFactory.getLogger(RedisCircuitBreaker.class);
+
+	enum State { CLOSED, OPEN, HALF_OPEN }
 
 	private final int threshold;
 	private final int cooldownMs;
@@ -40,9 +44,21 @@ final class RedisCircuitBreaker {
 		}
 	}
 
+	synchronized State state() {
+		return state;
+	}
+
+	private void transition(State next) {
+		if (state != next) {
+			log.atInfo().addKeyValue("previous", state).addKeyValue("current", next)
+					.log("Redis circuit changed");
+			state = next;
+		}
+	}
+
 	private synchronized long admit() {
 		if (state == State.OPEN && clockMs.getAsLong() - openedAt >= cooldownMs) {
-			state = State.HALF_OPEN;
+			transition(State.HALF_OPEN);
 		} else if (state != State.CLOSED) {
 			throw new CoordinationException(null);
 		}
@@ -56,9 +72,9 @@ final class RedisCircuitBreaker {
 		}
 		if (connected) {
 			failures = 0;
-			state = State.CLOSED;
+			transition(State.CLOSED);
 		} else if (state == State.HALF_OPEN || ++failures >= threshold) {
-			state = State.OPEN;
+			transition(State.OPEN);
 			openedAt = clockMs.getAsLong();
 			generation++;
 		}

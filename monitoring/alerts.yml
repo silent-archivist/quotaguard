@@ -1,0 +1,24 @@
+groups:
+  - name: quotaguard
+    rules:
+      - alert: QuotaGuardTargetDown
+        expr: up{job="quotaguard"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Cannot scrape {{ $labels.instance }}. Check the app and Actuator endpoint."
+      - alert: QuotaGuardCircuitOpen
+        expr: quotaguard_redis_circuit{job="quotaguard",state="open"} == 1
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Circuit open on {{ $labels.instance }}. Check Redis readiness and incoming traffic."
+      - alert: QuotaGuardCoordinationFailures
+        expr: sum by (instance) (rate(quotaguard_coordination_failures_total{job="quotaguard"}[1m])) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Repeated 503 responses on {{ $labels.instance }}. Check Redis and recovery windows."

@@ -63,6 +63,18 @@ final class RedisRateLimiter implements RateLimiter, AutoCloseable {
 				(Long) result.get(2));
 	}
 
+	boolean reachable() {
+		try {
+			return "PONG".equals(client.ping());
+		} catch (JedisException unavailable) {
+			return false;
+		}
+	}
+
+	RedisCircuitBreaker.State circuitState() {
+		return breaker.state();
+	}
+
 	@Override
 	public void close() {
 		client.close();
