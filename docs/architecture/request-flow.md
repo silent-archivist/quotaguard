@@ -46,3 +46,7 @@ sequenceDiagram
 Acquisition is non-idempotent. Disable transparent retries. A timeout may have consumed a permit. Never infer permission from a timeout or malformed response.
 
 If retrying a denial, wait at least the returned delay plus randomized jitter. For a provider 429, respect any valid Retry-After and use bounded exponential backoff with jitter. Retry only when safe for that provider operation and within the caller's deadline and attempt budget. Acquire a fresh permit before every new provider attempt. See [failure handling](failure-scenarios.md).
+
+### Per-request retry budget
+
+The optional Java caller helper `RetryPolicy` counts the initial permit acquisition as attempt one. Supply a maximum acquisition count, a total elapsed-time budget and initial and maximum backoff in milliseconds. Each delay adds a random value from half to all of the current exponential backoff to the mandatory wait. Only the backoff component is capped. Stop when the next attempt cannot start before the deadline. The caller owns transport timeouts and must also check the deadline after waking.
