@@ -50,3 +50,16 @@ If retrying a denial, wait at least the returned delay plus randomized jitter. F
 ### Per-request retry budget
 
 The optional Java caller helper `RetryPolicy` counts the initial permit acquisition as attempt one. Supply a maximum acquisition count, a total elapsed-time budget and initial and maximum backoff in milliseconds. Each delay adds a random value from half to all of the current exponential backoff to the mandatory wait. Only the backoff component is capped. Stop when the next attempt cannot start before the deadline. The caller owns transport timeouts and must also check the deadline after waking.
+
+### Provider 429 responses
+
+Use `QuotaCaller` in a Java caller that owns both HTTP transports. The helper blocks the calling thread while waiting. It runs outside the permit API. Example with application-supplied callbacks:
+
+```java
+var caller = new QuotaCaller(new RetryPolicy(3, 5000, 100, 1000));
+var response = caller.execute(this::acquirePermit, this::sendSafeGet, true);
+```
+
+Each callback receives the remaining milliseconds. The first must return a validated permit decision or throw on any ambiguous result or API error. The second returns a buffered JDK HTTP response. Configure both transports to respect the remaining time and disable independent retries. Pass true only for operations safe to repeat. Transport failures and interruptions propagate immediately.
+
+Only a 429 permits a provider retry. Retry-After accepts integer seconds or an RFC 1123 date. Missing or malformed guidance uses the policy backoff. Every repeat starts with a fresh acquisition. The result holds the last provider response, including a final 429, or is empty if the provider was never called. Record provider outcomes in the callback since the permit service cannot observe them.
