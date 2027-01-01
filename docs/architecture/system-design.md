@@ -28,7 +28,7 @@ flowchart LR
 
 ## Implementation sequence
 
-**Phase 2** will use a bounded, ordered collection per configured key, a per-key lock and an injectable monotonic time source. A restart loses local history. Use this implementation for single-process tests only.
+**Phase 2** uses a bounded, ordered collection per configured key, a per-key lock and an injectable monotonic time source. A restart loses local history. Use this implementation for single-process tests only.
 
 **Phase 3** will expose the HTTP contract over that engine. The API does not make separate local engines safe to run together.
 

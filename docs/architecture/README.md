@@ -1,7 +1,7 @@
 # Architecture
 
 QuotaGuard currently runs as one Spring Boot application with an Actuator health endpoint.
-It has no quota coordination, storage or external service dependencies at runtime.
+The in-memory engine enforces configured quotas per process. It requires no external services. Each replica has independent state.
 
 ## Phase 1 design
 

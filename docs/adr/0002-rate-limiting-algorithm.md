@@ -1,6 +1,6 @@
 # 0002 — Count grants in an exact rolling window
 
-**Status** — Proposed
+**Status** — Accepted for the Phase 2 in-memory engine
 
 ## Context
 

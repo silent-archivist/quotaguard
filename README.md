@@ -2,7 +2,7 @@
 
 QuotaGuard is a backend engineering project for distributed outbound API rate limiting.
 
-**Phase 1 — Requirements and system design.** The Spring Boot application starts and exposes a health endpoint. Request coordination and rate limiting are planned.
+**Phase 2 — In-memory rate limiting.** A thread-safe Java engine enforces rolling quotas within a single application instance. The permit API and distributed coordination are planned.
 
 ## The problem
 
@@ -44,10 +44,24 @@ curl -i http://localhost:8080/actuator/health
 
 Expect HTTP 200 and a JSON response with `"status":"UP"`. Press Ctrl+C in the server terminal to stop the application.
 
+## Local quota policies
+
+The bundled example in [application.properties](src/main/resources/application.properties) allows three grants in any rolling 1,000 ms.
+
+```properties
+quotaguard.policies[0].key=example
+quotaguard.policies[0].limit=3
+quotaguard.policies[0].window-ms=1000
+```
+
+Configure additional policies with consecutive indices starting at 1. Use unique, case-sensitive identifiers and positive integer limits and windows. Supply the full list when overriding configuration. Changes require a restart, which clears all grant history.
+
+Inject the singleton `InMemoryRateLimiter` and call `acquire("example")` once per attempt. A grant consumes one permit immediately. The first three calls at the same instant report 2, 1 and 0 remaining. A fourth returns `allowed=false` and `retryAfterMs=1000`. The delay is an estimate, with no reservation. Blank or null keys raise `IllegalArgumentException` and unknown keys raise `NoSuchElementException`.
+
 ## Repository guide
 
 - [Application](src/main/) contains the Spring Boot entry point and configuration.
-- [Tests](src/test/) currently verify that the application context loads.
+- [Tests](src/test/) cover startup, configuration, expiry boundaries, independent keys and concurrent acquisition.
 - [Requirements](docs/requirements.md) define the proposed quota policy and acceptance examples.
 - [Architecture](docs/architecture/) covers the proposed service, API and failure handling.
 - [Decision records](docs/adr/) document significant design choices.

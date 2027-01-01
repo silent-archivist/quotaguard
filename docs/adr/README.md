@@ -9,7 +9,7 @@ Use one Markdown file per significant decision. Start at `0001`, increment the n
 
 When replacing an accepted decision, link the old and new records in both directions.
 
-## Proposed decisions
+## Decisions
 
 - [0001 — Coordinate permits through a standalone service](0001-service-architecture.md)
 - [0002 — Count grants in an exact rolling window](0002-rate-limiting-algorithm.md)
