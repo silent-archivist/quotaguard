@@ -2,7 +2,7 @@
 
 QuotaGuard is a backend engineering project for distributed outbound API rate limiting.
 
-**Phase 0 — Repository initialization.** The Spring Boot application starts and exposes a health endpoint. Request coordination and rate limiting are planned.
+**Phase 1 — Requirements and system design.** The Spring Boot application starts and exposes a health endpoint. Request coordination and rate limiting are planned.
 
 ## The problem
 
@@ -48,7 +48,8 @@ Expect HTTP 200 and a JSON response with `"status":"UP"`. Press Ctrl+C in the se
 
 - [Application](src/main/) contains the Spring Boot entry point and configuration.
 - [Tests](src/test/) currently verify that the application context loads.
-- [Architecture](docs/architecture/) describes the current system.
+- [Requirements](docs/requirements.md) define the proposed quota policy and acceptance examples.
+- [Architecture](docs/architecture/) covers the proposed service, API and failure handling.
 - [Decision records](docs/adr/) document significant design choices.
 - [CI](.github/workflows/ci.yml) runs Maven verification on pushes and pull requests to `main`.
 

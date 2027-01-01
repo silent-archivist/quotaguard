@@ -8,3 +8,8 @@ Use one Markdown file per significant decision. Start at `0001`, increment the n
 - **Consequences** — What benefits, costs and failure modes follow?
 
 When replacing an accepted decision, link the old and new records in both directions.
+
+## Proposed decisions
+
+- [0001 — Coordinate permits through a standalone service](0001-service-architecture.md)
+- [0002 — Count grants in an exact rolling window](0002-rate-limiting-algorithm.md)
