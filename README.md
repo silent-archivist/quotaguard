@@ -2,7 +2,7 @@
 
 QuotaGuard is a backend engineering project for distributed outbound API rate limiting.
 
-**Phase 6 — Observability.** Replicas can share one rolling quota through Redis. The default in-memory mode remains available for single-process development.
+**Phase 7 — Performance and load testing.** Replicas can share one rolling quota through Redis. The default in-memory mode remains available for single-process development.
 
 ## The problem
 
@@ -123,6 +123,10 @@ quotaguard.policies[0].window-ms=1000
 Configure additional policies with consecutive indices starting at 1. Use unique, case-sensitive identifiers and positive integer limits and windows. Supply the full list when overriding configuration. Restarting an application clears only its in-memory history. Before changing shared policies, follow the [policy migration procedure](docs/architecture/failure-scenarios.md#policy-migration).
 
 Inject the singleton `RateLimiter` and call `acquire("example")` once per attempt. A grant consumes one permit immediately. The first three calls at the same instant report 2, 1 and 0 remaining. A fourth returns `allowed=false` and `retryAfterMs=1000`. The delay is an estimate, with no reservation. Blank or null keys raise `IllegalArgumentException` and unknown keys raise `NoSuchElementException`.
+
+## Performance and load testing
+
+The [benchmark runner](benchmarks/README.md) exercises one and two replicas, a concurrent burst, rolling-window correctness and Redis outage recovery. It creates its own disposable Redis container and leaves any existing application stack alone. See the [local measurements](benchmarks/results.md) for the workload, latency percentiles and limitations.
 
 ## Repository guide
 
