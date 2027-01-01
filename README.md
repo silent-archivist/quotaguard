@@ -2,7 +2,7 @@
 
 QuotaGuard is a backend engineering project for distributed outbound API rate limiting.
 
-**Phase 5 — Redis resilience.** Replicas can share one rolling quota through Redis. The default in-memory mode remains available for single-process development.
+**Phase 5 — Redis resilience and caller retries.** Replicas can share one rolling quota through Redis. The default in-memory mode remains available for single-process development.
 
 ## The problem
 
@@ -59,7 +59,7 @@ In another terminal, start the second instance.
 java -jar target/quotaguard-0.0.1-SNAPSHOT.jar --quotaguard.backend=redis --server.port=8081
 ```
 
-Both use `quotaguard.redis-uri=redis://localhost:6379` by default. Alternate ports in the request below. Four attempts within one second against an unused example quota share three grants. A coordination failure returns HTTP 503. Actuator health checks application startup and does not probe this Redis client.
+Both use `quotaguard.redis-uri=redis://localhost:6379` by default. **On first Redis use, the first request starts a safety wait and returns 503.** Wait one policy window (one second for the example), then alternate ports in the request below. Four attempts within one second against an unused example quota share three grants. A coordination failure returns HTTP 503. Actuator health checks application startup and does not probe this Redis client.
 
 Stop both applications with Ctrl+C and run `docker compose down`. Compose retains the Redis volume. Use identical policies and a dedicated database across participating replicas. See [Redis coordination](docs/adr/0003-redis-coordination.md) for recovery limits.
 
@@ -90,7 +90,7 @@ curl -i http://localhost:8080/api/v1/permits/acquire \
   -d '{"quotaKey":"example"}'
 ```
 
-The first request against an unused quota returns HTTP 200 with this body.
+The first request against a ready, unused quota returns HTTP 200 with this body.
 
 ```json
 {"allowed":true,"remaining":2,"retryAfterMs":0}
@@ -99,6 +99,10 @@ The first request against an unused quota returns HTTP 200 with this body.
 **Check `allowed` before calling the provider.** A denial also returns HTTP 200. Only an explicit grant authorizes an attempt. Each request can consume capacity, so disable automatic retries. See the [API contract](docs/architecture/request-flow.md) for error codes and retry guidance.
 
 Use this unauthenticated endpoint only in a trusted environment.
+
+### Caller retries
+
+The optional [Java caller helper](src/main/java/com/sudhanshu/quotaguard/client/QuotaCaller.java) applies attempt and time budgets, jitter and provider Retry-After guidance. It requires your own permit and provider callbacks. See the [usage example](docs/architecture/request-flow.md#provider-429-responses). The service never calls the provider directly.
 
 ## Local quota policies
 
@@ -110,7 +114,7 @@ quotaguard.policies[0].limit=3
 quotaguard.policies[0].window-ms=1000
 ```
 
-Configure additional policies with consecutive indices starting at 1. Use unique, case-sensitive identifiers and positive integer limits and windows. Supply the full list when overriding configuration. Restarting an application clears only its in-memory history. Before changing shared policies, stop all acquisitions and wait out the previous window.
+Configure additional policies with consecutive indices starting at 1. Use unique, case-sensitive identifiers and positive integer limits and windows. Supply the full list when overriding configuration. Restarting an application clears only its in-memory history. Before changing shared policies, follow the [policy migration procedure](docs/architecture/failure-scenarios.md#policy-migration).
 
 Inject the singleton `RateLimiter` and call `acquire("example")` once per attempt. A grant consumes one permit immediately. The first three calls at the same instant report 2, 1 and 0 remaining. A fourth returns `allowed=false` and `retryAfterMs=1000`. The delay is an estimate, with no reservation. Blank or null keys raise `IllegalArgumentException` and unknown keys raise `NoSuchElementException`.
 

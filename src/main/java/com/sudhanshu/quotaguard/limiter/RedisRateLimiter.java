@@ -57,7 +57,8 @@ final class RedisRateLimiter implements RateLimiter, AutoCloseable {
 	private PermitDecision evaluate(QuotaPolicy policy) {
 		List<String> args = List.of(Integer.toString(policy.limit()), Long.toString(policy.windowMs()),
 				UUID.randomUUID().toString());
-		List<?> result = (List<?>) client.eval(script, List.of("quotaguard:grants:" + policy.key()), args);
+		List<String> keys = List.of("quotaguard:grants:" + policy.key(), "quotaguard:guard:" + policy.key());
+		List<?> result = (List<?>) client.eval(script, keys, args);
 		return new PermitDecision(result.get(0).equals(1L), Math.toIntExact((Long) result.get(1)),
 				(Long) result.get(2));
 	}

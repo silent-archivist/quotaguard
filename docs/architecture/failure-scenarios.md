@@ -16,6 +16,14 @@ The default is **fail closed**. This protects the shared budget at the cost of s
 | Start replicas with conflicting policy definitions | Block rollout before routing traffic to the new configuration |
 | Provider responds with 429 despite a grant | Keep the debit, record the event and follow the [retry rules](request-flow.md). Investigate policy mismatch and bypass traffic |
 
+## Automatic recovery
+
+The [shared recovery guard](../adr/0004-redis-recovery.md) returns HTTP 503 for one window from detection of missing active grants, missing metadata or a new Redis process. This includes first access to a new quota. A 503 never authorizes an outbound request. Application health alone does not indicate readiness for a given quota.
+
+## Policy migration
+
+Drain every replica using the affected key, fence old writers and wait out the entire old policy window. With acquisitions still stopped, retire only the affected key's `quotaguard:guard:<key>` and `quotaguard:grants:<key>` entries in the dedicated database. Deploy identical settings on every replica. Allow for the new first-use wait. Conflicting settings against an existing guard return 503.
+
 ## When history cannot be trusted
 
 A missing key alone cannot distinguish an unused quota from lost history. Prevent eviction of live records and require an explicit readiness check after a storage restart or failover. If an old writer might still issue grants, isolate it before recovery.

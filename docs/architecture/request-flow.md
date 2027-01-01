@@ -17,7 +17,7 @@ Accept one nonblank, case-sensitive configured key. Reject extra fields, includi
 | 200 | `{"allowed":false,"remaining":0,"retryAfterMs":450}` | Skip the attempt and optionally retry acquisition later |
 | 400 | `{"code":"INVALID_REQUEST"}` | Correct the request |
 | 404 | `{"code":"UNKNOWN_QUOTA"}` | Check policy mapping |
-| 503 | `{"code":"COORDINATION_UNAVAILABLE"}` | Fail closed on Redis errors |
+| 503 | `{"code":"COORDINATION_UNAVAILABLE"}` | Fail closed on Redis errors or a shared recovery wait |
 
 Both 200 responses represent completed decisions. Check the body before proceeding. A grant with zero remaining permits authorizes the current attempt. Remaining capacity is a snapshot and the delay is an estimate. Other callers can win the next permit.
 
