@@ -19,8 +19,11 @@ final class RedisRateLimiter implements RateLimiter, AutoCloseable {
 	private final QuotaRegistry<QuotaPolicy> policies;
 	private final RedisClient client;
 	private final String script;
+	private final RedisCircuitBreaker breaker;
 
-	RedisRateLimiter(List<QuotaPolicy> policies, URI uri, int timeoutMs) throws IOException {
+	RedisRateLimiter(List<QuotaPolicy> policies, URI uri, int timeoutMs, RedisCircuitBreaker breaker)
+			throws IOException {
+		this.breaker = breaker;
 		if (timeoutMs <= 0) {
 			throw new IllegalArgumentException("Redis timeout must be positive");
 		}
@@ -44,15 +47,19 @@ final class RedisRateLimiter implements RateLimiter, AutoCloseable {
 	@Override
 	public PermitDecision acquire(String key) {
 		QuotaPolicy policy = policies.get(key);
-		List<String> args = List.of(Integer.toString(policy.limit()), Long.toString(policy.windowMs()),
-				UUID.randomUUID().toString());
 		try {
-			List<?> result = (List<?>) client.eval(script, List.of("quotaguard:grants:" + key), args);
-			return new PermitDecision(result.get(0).equals(1L), Math.toIntExact((Long) result.get(1)),
-					(Long) result.get(2));
+			return breaker.execute(() -> evaluate(policy));
 		} catch (JedisException e) {
 			throw new CoordinationException(e);
 		}
+	}
+
+	private PermitDecision evaluate(QuotaPolicy policy) {
+		List<String> args = List.of(Integer.toString(policy.limit()), Long.toString(policy.windowMs()),
+				UUID.randomUUID().toString());
+		List<?> result = (List<?>) client.eval(script, List.of("quotaguard:grants:" + policy.key()), args);
+		return new PermitDecision(result.get(0).equals(1L), Math.toIntExact((Long) result.get(1)),
+				(Long) result.get(2));
 	}
 
 	@Override

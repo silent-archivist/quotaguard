@@ -2,7 +2,7 @@
 
 QuotaGuard is a backend engineering project for distributed outbound API rate limiting.
 
-**Phase 5 — Redis timeout handling.** Replicas can share one rolling quota through Redis. The default in-memory mode remains available for single-process development.
+**Phase 5 — Redis resilience.** Replicas can share one rolling quota through Redis. The default in-memory mode remains available for single-process development.
 
 ## The problem
 
@@ -67,7 +67,18 @@ Stop both applications with Ctrl+C and run `docker compose down`. Compose retain
 
 Set `quotaguard.redis-timeout-ms` to a positive integer (default 500). The value applies separately to waiting for a pooled connection, establishing a connection and reading a socket response. Choose a value that leaves room for these steps within the caller's overall deadline.
 
-On timeout the API responds with HTTP 503 and skips local fallback. A lost response may still have consumed a permit. The service never automatically retries the acquisition. Later requests use the same Redis history when connectivity returns. See [failure scenarios](docs/architecture/failure-scenarios.md) for recovery after data loss.
+On timeout the API responds with HTTP 503 and skips local fallback. A lost response may still have consumed a permit. The service never automatically retries the acquisition. Redis retains grant history across a temporary client disconnect. See [failure scenarios](docs/architecture/failure-scenarios.md) for recovery after data loss.
+
+### Redis circuit breaker
+
+Each application instance shares one circuit breaker across its Redis quotas. Both settings require positive integers.
+
+| Property | Default | Meaning |
+|---|---:|---|
+| `quotaguard.redis-failure-threshold` | 3 | Consecutive connection failures before opening |
+| `quotaguard.redis-cooldown-ms` | 5000 | Time to wait before admitting one recovery request |
+
+During cooldown, valid acquisitions return HTTP 503 without contacting Redis. The first valid request after cooldown performs a real acquisition. It can spend a permit. Other requests receive 503 until it finishes. A connection failure restarts cooldown. A normal decision, including a denial, restores access. Redis script errors still return 503 for the affected request but do not count as connectivity failures.
 
 ## Acquire a permit
 

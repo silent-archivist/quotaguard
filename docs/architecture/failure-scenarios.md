@@ -8,6 +8,7 @@ The default is **fail closed**. This protects the shared budget at the cost of s
 | Caller crashes after acquisition | Keep the grant until expiry. Verify no early refund |
 | Drop the response after recording a grant | Caller makes no provider request. A fresh acquisition sees reduced capacity |
 | Pause Redis beyond the socket timeout | Fail closed. After Redis resumes, a fresh request still observes earlier grants. Covered by the Redis integration suite |
+| Repeated connection failures | Open the local circuit across keys to limit pressure on Redis. Other replicas track their own failures. Allow one acquisition after cooldown. Ignore late results from earlier calls when updating breaker state |
 | Disconnect a replica from storage | Return 503 when possible. Confirm there is no local allowance and no provider call |
 | Restart an application replica with healthy shared storage | New replica sees existing grants. Exhausted keys stay exhausted |
 | Lose recent history, evict an active key or promote a stale writer | Suspend affected traffic and follow the recovery procedure below |
