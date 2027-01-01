@@ -1,6 +1,6 @@
 # Shared quota requirements
 
-Phase 1 defines the proposed first release. The running application currently exposes health only.
+Phase 1 defines the proposed first release. Phase 3 exposes the permit API and health endpoint with process-local state.
 
 ## Scope and assumptions
 

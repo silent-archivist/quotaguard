@@ -30,7 +30,7 @@ flowchart LR
 
 **Phase 2** uses a bounded, ordered collection per configured key, a per-key lock and an injectable monotonic time source. A restart loses local history. Use this implementation for single-process tests only.
 
-**Phase 3** will expose the HTTP contract over that engine. The API does not make separate local engines safe to run together.
+**Phase 3** exposes the HTTP contract over that engine. The API does not make separate local engines safe to run together.
 
 **Phase 4** will move the atomic operation and clock to shared storage. Redis is a candidate. A server-side script could prune, count and conditionally insert unique grant IDs ordered by timestamp. Expire idle history only after the newest grant has aged out. All replicas must consult the same authoritative writer. Never read a stale replica to authorize traffic.
 

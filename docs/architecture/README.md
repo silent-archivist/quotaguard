@@ -1,6 +1,6 @@
 # Architecture
 
-QuotaGuard currently runs as one Spring Boot application with an Actuator health endpoint.
+QuotaGuard currently runs as one Spring Boot application with a permit API and an Actuator health endpoint.
 The in-memory engine enforces configured quotas per process. It requires no external services. Each replica has independent state.
 
 ## Phase 1 design

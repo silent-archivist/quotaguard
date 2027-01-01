@@ -1,6 +1,6 @@
 # 0001 — Coordinate permits through a standalone service
 
-**Status** — Proposed
+**Status** — Accepted for the HTTP service boundary. Shared storage remains planned.
 
 ## Context
 

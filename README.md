@@ -2,7 +2,7 @@
 
 QuotaGuard is a backend engineering project for distributed outbound API rate limiting.
 
-**Phase 2 — In-memory rate limiting.** A thread-safe Java engine enforces rolling quotas within a single application instance. The permit API and distributed coordination are planned.
+**Phase 3 — Permit API.** The HTTP API enforces rolling quotas within one application instance. Each instance has independent state. Distributed coordination is planned.
 
 ## The problem
 
@@ -44,6 +44,26 @@ curl -i http://localhost:8080/actuator/health
 
 Expect HTTP 200 and a JSON response with `"status":"UP"`. Press Ctrl+C in the server terminal to stop the application.
 
+## Acquire a permit
+
+With the application running, request one permit for the bundled example key.
+
+```sh
+curl -i http://localhost:8080/api/v1/permits/acquire \
+  -H 'Content-Type: application/json' \
+  -d '{"quotaKey":"example"}'
+```
+
+The first request against an unused quota returns HTTP 200 with this body.
+
+```json
+{"allowed":true,"remaining":2,"retryAfterMs":0}
+```
+
+**Check `allowed` before calling the provider.** A denial also returns HTTP 200. Only an explicit grant authorizes an attempt. Each request can consume capacity, so disable automatic retries. See the [API contract](docs/architecture/request-flow.md) for error codes and retry guidance.
+
+Use this unauthenticated endpoint only in a trusted environment.
+
 ## Local quota policies
 
 The bundled example in [application.properties](src/main/resources/application.properties) allows three grants in any rolling 1,000 ms.
@@ -61,7 +81,7 @@ Inject the singleton `InMemoryRateLimiter` and call `acquire("example")` once pe
 ## Repository guide
 
 - [Application](src/main/) contains the Spring Boot entry point and configuration.
-- [Tests](src/test/) cover startup, configuration, expiry boundaries, independent keys and concurrent acquisition.
+- [Tests](src/test/) cover HTTP requests, startup, configuration, expiry boundaries, independent keys and concurrent acquisition.
 - [Requirements](docs/requirements.md) define the proposed quota policy and acceptance examples.
 - [Architecture](docs/architecture/) covers the proposed service, API and failure handling.
 - [Decision records](docs/adr/) document significant design choices.
